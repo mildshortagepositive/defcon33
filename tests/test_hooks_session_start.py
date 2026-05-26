@@ -26,3 +26,13 @@ def test_hook_stdin_consistency() -> None:
         check=True,
         timeout=30,
     )
+
+
+def test_evaluate_session_run_main() -> None:
+    """runMain must catch async main rejections without unhandled rejections."""
+    subprocess.run(
+        ["node", "--test", "tests/test_evaluate_session_run_main.js"],
+        cwd=ROOT,
+        check=True,
+        timeout=30,
+    )

@@ -24,8 +24,8 @@ const {
   readHookStdin
 } = require('../lib/utils');
 
-function runMain(stdinData = '') {
-  return main(stdinData).catch((err) => {
+function runMain(stdinData = '', runner = main) {
+  return runner(stdinData).catch((err) => {
     console.error('[ContinuousLearning] Error:', err.message);
     process.exit(0);
   });
@@ -97,3 +97,5 @@ async function main(stdinData = '') {
 
   process.exit(0);
 }
+
+module.exports = { runMain, main };
