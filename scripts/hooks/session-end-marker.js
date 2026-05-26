@@ -53,6 +53,7 @@ if (require.main === module) {
   readHookStdin()
     .then((raw) => {
       process.stdout.write(run(raw));
+      process.exit(0);
     })
     .catch(() => process.exit(0));
 }

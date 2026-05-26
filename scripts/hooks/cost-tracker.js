@@ -205,6 +205,7 @@ if (require.main === module) {
   readHookStdin({ maxSize: COST_TRACKER_MAX_STDIN })
     .then((raw) => {
       process.stdout.write(runCostTracker(raw));
+      process.exit(0);
     })
     .catch(() => process.exit(0));
 }
