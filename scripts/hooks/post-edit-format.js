@@ -24,8 +24,7 @@ const path = require('path');
 const UNSAFE_PATH_CHARS = /[&|<>^%!;`()$]/;
 
 const { findProjectRoot, detectFormatter, resolveFormatterBin } = require('../lib/resolve-formatter');
-
-const MAX_STDIN = 1024 * 1024; // 1MB limit
+const { readHookStdin } = require('../lib/utils');
 
 /**
  * Core logic — exported so run-with-flags.js can call directly
@@ -89,21 +88,12 @@ function run(rawInput) {
 
 // ── stdin entry point (backwards-compatible) ────────────────────
 if (require.main === module) {
-  let data = '';
-  process.stdin.setEncoding('utf8');
-
-  process.stdin.on('data', chunk => {
-    if (data.length < MAX_STDIN) {
-      const remaining = MAX_STDIN - data.length;
-      data += chunk.substring(0, remaining);
-    }
-  });
-
-  process.stdin.on('end', () => {
-    data = run(data);
-    process.stdout.write(data);
-    process.exit(0);
-  });
+  readHookStdin()
+    .then((data) => {
+      process.stdout.write(run(data));
+      process.exit(0);
+    })
+    .catch(() => process.exit(0));
 }
 
 module.exports = { run };

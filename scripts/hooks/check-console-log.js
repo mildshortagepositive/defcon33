@@ -14,7 +14,7 @@
  */
 
 const fs = require('fs');
-const { isGitRepo, getGitModifiedFiles, readFile, log } = require('../lib/utils');
+const { isGitRepo, getGitModifiedFiles, readFile, log, readHookStdin } = require('../lib/utils');
 
 // Files where console.log is expected and should not trigger warnings
 const EXCLUDED_PATTERNS = [
@@ -26,46 +26,43 @@ const EXCLUDED_PATTERNS = [
   /__mocks__\//,
 ];
 
-const MAX_STDIN = 1024 * 1024; // 1MB limit
-let data = '';
-process.stdin.setEncoding('utf8');
-
-process.stdin.on('data', chunk => {
-  if (data.length < MAX_STDIN) {
-    const remaining = MAX_STDIN - data.length;
-    data += chunk.substring(0, remaining);
+function run(data) {
+  if (!isGitRepo()) {
+    return;
   }
-});
 
-process.stdin.on('end', () => {
-  try {
-    if (!isGitRepo()) {
+  const files = getGitModifiedFiles(['\\.tsx?$', '\\.jsx?$'])
+    .filter(f => fs.existsSync(f))
+    .filter(f => !EXCLUDED_PATTERNS.some(pattern => pattern.test(f)));
+
+  let hasConsole = false;
+
+  for (const file of files) {
+    const content = readFile(file);
+    if (content && content.includes('console.log')) {
+      log(`[Hook] WARNING: console.log found in ${file}`);
+      hasConsole = true;
+    }
+  }
+
+  if (hasConsole) {
+    log('[Hook] Remove console.log statements before committing');
+  }
+}
+
+if (require.main === module) {
+  readHookStdin()
+    .then((data) => {
+      try {
+        run(data);
+      } catch (err) {
+        log(`[Hook] check-console-log error: ${err.message}`);
+      }
       process.stdout.write(data);
       process.exit(0);
-    }
-
-    const files = getGitModifiedFiles(['\\.tsx?$', '\\.jsx?$'])
-      .filter(f => fs.existsSync(f))
-      .filter(f => !EXCLUDED_PATTERNS.some(pattern => pattern.test(f)));
-
-    let hasConsole = false;
-
-    for (const file of files) {
-      const content = readFile(file);
-      if (content && content.includes('console.log')) {
-        log(`[Hook] WARNING: console.log found in ${file}`);
-        hasConsole = true;
-      }
-    }
-
-    if (hasConsole) {
-      log('[Hook] Remove console.log statements before committing');
-    }
-  } catch (err) {
-    log(`[Hook] check-console-log error: ${err.message}`);
-  }
-
-  // Always output the original data
-  process.stdout.write(data);
-  process.exit(0);
-});
+    })
+    .catch((err) => {
+      log(`[Hook] check-console-log error: ${err.message}`);
+      process.exit(0);
+    });
+}

@@ -14,38 +14,37 @@
 
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 const {
   getLearnedSkillsDir,
   ensureDir,
   readFile,
   countInFile,
-  log
+  log,
+  readHookStdin
 } = require('../lib/utils');
 
-// Read hook input from stdin (Claude Code provides transcript_path via stdin JSON)
-const MAX_STDIN = 1024 * 1024;
-let stdinData = '';
-process.stdin.setEncoding('utf8');
-
-process.stdin.on('data', chunk => {
-  if (stdinData.length < MAX_STDIN) {
-    const remaining = MAX_STDIN - stdinData.length;
-    stdinData += chunk.substring(0, remaining);
-  }
-});
-
-process.stdin.on('end', () => {
-  main().catch(err => {
+function runMain(stdinData = '', runner = main) {
+  return runner(stdinData).catch((err) => {
     console.error('[ContinuousLearning] Error:', err.message);
     process.exit(0);
   });
-});
+}
 
-async function main() {
+if (require.main === module) {
+  readHookStdin()
+    .then((stdinData) => runMain(stdinData))
+    .catch((err) => {
+      console.error('[ContinuousLearning] Error:', err.message);
+      process.exit(0);
+    });
+}
+
+async function main(stdinData = '') {
   // Parse stdin JSON to get transcript_path
   let transcriptPath = null;
   try {
-    const input = JSON.parse(stdinData);
+    const input = JSON.parse(stdinData || '{}');
     transcriptPath = input.transcript_path;
   } catch {
     // Fallback: try env var for backwards compatibility
@@ -69,7 +68,7 @@ async function main() {
 
       if (config.learned_skills_path) {
         // Handle ~ in path
-        learnedSkillsPath = config.learned_skills_path.replace(/^~/, require('os').homedir());
+        learnedSkillsPath = config.learned_skills_path.replace(/^~/, os.homedir());
       }
     } catch (err) {
       log(`[ContinuousLearning] Failed to parse config: ${err.message}, using defaults`);
@@ -98,3 +97,5 @@ async function main() {
 
   process.exit(0);
 }
+
+module.exports = { runMain, main };
