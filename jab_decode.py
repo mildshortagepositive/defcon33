@@ -81,5 +81,5 @@ def decode_payload_playwright(mat: np.ndarray, out_dir: Path, stop_prefix: str =
 
 
 def load_matrix_csv(path: Path) -> np.ndarray:
-    """Load a comma-separated 21x21 integer matrix from disk."""
+    """Load a comma-separated integer matrix from disk (expected 21x21 for JAB v1)."""
     return np.loadtxt(path, delimiter=",", dtype=np.int32)

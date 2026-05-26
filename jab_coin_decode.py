@@ -36,7 +36,7 @@ JAB_PALETTE_RGB = [
 
 
 def rotate_matrix_90(mat: np.ndarray, k: int) -> np.ndarray:
-    """Rotate a square matrix by ``k`` quarter-turns counter-clockwise."""
+    """Return orientation variant ``k`` in {0,1,2,3} for brute-force JAB decode."""
     return np.rot90(mat, k=-k % 4)
 
 

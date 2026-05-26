@@ -20,7 +20,7 @@ def _png_chunk(tag: bytes, data: bytes) -> bytes:
 
 
 def save_rgb(path: str | Path, arr: np.ndarray) -> None:
-    """Write an ``HxWx3`` uint8 RGB array to ``path`` as an uncompressed-filter PNG."""
+    """Write an ``HxWx3`` uint8 RGB array to ``path`` as a PNG (filter type 0, zlib IDAT)."""
     if arr.dtype != np.uint8 or arr.ndim != 3 or arr.shape[2] != 3:
         raise ValueError("expected uint8 array with shape (H, W, 3)")
     h, w = arr.shape[:2]
