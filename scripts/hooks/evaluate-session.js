@@ -14,6 +14,7 @@
 
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 const {
   getLearnedSkillsDir,
   ensureDir,
@@ -23,9 +24,16 @@ const {
   readHookStdin
 } = require('../lib/utils');
 
+function runMain(stdinData = '') {
+  return main(stdinData).catch((err) => {
+    console.error('[ContinuousLearning] Error:', err.message);
+    process.exit(0);
+  });
+}
+
 if (require.main === module) {
   readHookStdin()
-    .then((stdinData) => main(stdinData))
+    .then((stdinData) => runMain(stdinData))
     .catch((err) => {
       console.error('[ContinuousLearning] Error:', err.message);
       process.exit(0);
@@ -60,7 +68,7 @@ async function main(stdinData = '') {
 
       if (config.learned_skills_path) {
         // Handle ~ in path
-        learnedSkillsPath = config.learned_skills_path.replace(/^~/, require('os').homedir());
+        learnedSkillsPath = config.learned_skills_path.replace(/^~/, os.homedir());
       }
     } catch (err) {
       log(`[ContinuousLearning] Failed to parse config: ${err.message}, using defaults`);
