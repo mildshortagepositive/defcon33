@@ -21,12 +21,14 @@ PAGE_URLS = {
 
 
 def _extract_urls(text: str) -> list[str]:
+    """Return HTTP(S) URLs found in arbitrary page or log text."""
     if not text:
         return []
     return [m.group(0).rstrip(")],") for m in re.finditer(r"https?://[^\s\"\'<>\)\]]+", text, re.I)]
 
 
 def _filter_decoded(urls: list[str]) -> list[str]:
+    """Drop scanner boilerplate URLs and deduplicate decoded links."""
     out, seen = [], set()
     for u in urls:
         norm = u.strip()
@@ -37,6 +39,11 @@ def _filter_decoded(urls: list[str]) -> list[str]:
 
 
 def decode_payload_playwright(mat: np.ndarray, out_dir: Path, stop_prefix: str = "http") -> str | None:
+    """
+    Brute-force rotations and permutations; scan at jabcode.org until a URL matches ``stop_prefix``.
+
+    Returns the first decoded URL string, or ``None`` if no candidate decodes.
+    """
     from playwright.sync_api import sync_playwright
 
     base_map_4 = [0, 3, 5, 6]
@@ -74,4 +81,5 @@ def decode_payload_playwright(mat: np.ndarray, out_dir: Path, stop_prefix: str =
 
 
 def load_matrix_csv(path: Path) -> np.ndarray:
+    """Load a comma-separated 21x21 integer matrix from disk."""
     return np.loadtxt(path, delimiter=",", dtype=np.int32)

@@ -36,12 +36,14 @@ JAB_PALETTE_RGB = [
 
 
 def rotate_matrix_90(mat: np.ndarray, k: int) -> np.ndarray:
+    """Rotate a square matrix by ``k`` quarter-turns counter-clockwise."""
     return np.rot90(mat, k=-k % 4)
 
 
 def matrix_to_color_image(
     mat: np.ndarray, direction_to_color: list[int], module_pixels: int = 12
 ) -> np.ndarray:
+    """Map direction indices to JAB palette colors and rasterize to an RGB image."""
     h, w = mat.shape
     out = np.zeros((h * module_pixels, w * module_pixels, 3), dtype=np.uint8)
     for r in range(h):
@@ -57,11 +59,13 @@ def matrix_to_color_image(
 
 
 def build_demo_matrix() -> np.ndarray:
+    """Return a reproducible random 21x21 matrix of direction values in {0,1,2,3}."""
     rng = np.random.default_rng(42)
     return rng.integers(0, 4, size=(GRID_SIZE, GRID_SIZE), dtype=np.int32)
 
 
 def generate_candidate_pngs(mat4: np.ndarray, out_dir: Path) -> None:
+    """Write 4-dir JAB candidate PNGs for all rotations and color permutations."""
     from jab_png import save_rgb
 
     out_dir.mkdir(exist_ok=True)
@@ -75,6 +79,7 @@ def generate_candidate_pngs(mat4: np.ndarray, out_dir: Path) -> None:
 
 
 def main() -> None:
+    """CLI entry: extract matrix from coin image and emit CSV plus candidate PNGs."""
     argv = [a for a in sys.argv[1:] if not a.startswith("-")]
     flags = set(sys.argv[1:])
     img_path = Path(os.environ.get("JAB_COIN_IMAGE", str(COIN_IMAGE_PATH)))

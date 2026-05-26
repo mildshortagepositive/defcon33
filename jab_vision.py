@@ -31,6 +31,7 @@ Return ONLY valid JSON, no extra text:
 
 
 def _extract_json_from_content(content: str) -> dict[str, Any] | None:
+    """Parse a JSON object (optionally embedded in model prose) containing a ``matrix`` key."""
     if not content or not content.strip():
         return None
     try:
@@ -51,6 +52,7 @@ def _extract_json_from_content(content: str) -> dict[str, Any] | None:
 
 
 def _parse_matrix(obj: dict[str, Any]) -> np.ndarray:
+    """Validate and convert parsed JSON to a ``GRID_SIZE`` square ``int32`` matrix."""
     raw = obj.get("matrix")
     if not isinstance(raw, list) or len(raw) != GRID_SIZE:
         raise ValueError(f"matrix must have {GRID_SIZE} rows")
@@ -67,6 +69,7 @@ def _parse_matrix(obj: dict[str, Any]) -> np.ndarray:
 
 
 def call_ollama_for_matrix(img_path: str | Path, prompt: str = MATRIX_PROMPT) -> dict[str, Any] | None:
+    """Send the coin image to Ollama vision and return the parsed JSON object, if any."""
     if ollama is None:
         raise RuntimeError("ollama Python module not installed. pip install ollama")
     path = str(Path(img_path).resolve())
@@ -79,6 +82,11 @@ def call_ollama_for_matrix(img_path: str | Path, prompt: str = MATRIX_PROMPT) ->
 
 
 def extract_matrix_vision(img_path: str | Path, max_retries: int = 3) -> np.ndarray:
+    """
+    Extract a validated 21x21 direction matrix from ``img_path`` using llama3.2-vision.
+
+    Retries with stricter prompts when JSON parsing or cell validation fails.
+    """
     last_err: Exception | None = None
     prompt = MATRIX_PROMPT
     for _ in range(max_retries):
