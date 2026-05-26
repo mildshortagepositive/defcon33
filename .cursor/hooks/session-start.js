@@ -4,7 +4,11 @@ readStdin().then(raw => {
   const input = JSON.parse(raw || '{}');
   const claudeInput = transformToClaude(input);
   if (hookEnabled('session:start', ['minimal', 'standard', 'strict'])) {
-    runExistingHook('session-start.js', claudeInput);
+    const childOut = runExistingHook('session-start.js', claudeInput);
+    if (childOut.trim()) {
+      process.stdout.write(childOut);
+      return;
+    }
   }
   process.stdout.write(raw);
 }).catch(() => process.exit(0));

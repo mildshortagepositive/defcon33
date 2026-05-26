@@ -18,7 +18,8 @@ const {
   ensureDir,
   readFile,
   stripAnsi,
-  log
+  log,
+  readHookStdin
 } = require('../lib/utils');
 const { resolveProjectContext, writeSessionLease, resolveSessionId, getHomunculusDir } = require('../lib/observer-sessions');
 const { getPackageManager, getSelectionPrompt } = require('../lib/package-manager');
@@ -125,6 +126,16 @@ function getSessionStartMode(rawInput) {
   if (payload.hook_event_name === 'SessionStart') {
     const mode = typeof payload.source === 'string' ? payload.source.trim().toLowerCase() : '';
     return supportedModes.has(mode) ? mode : SESSION_START_MODE_SKIP;
+  }
+
+  // Cursor adapter (transformToClaude) nests hook metadata under _cursor
+  const cursor = payload._cursor;
+  if (cursor && typeof cursor.hook_event_name === 'string') {
+    const event = cursor.hook_event_name.trim().toLowerCase();
+    if (event === 'sessionstart' || event.startsWith('sessionstart:')) {
+      const mode = event.includes(':') ? event.split(':').pop().trim() : 'startup';
+      return supportedModes.has(mode) ? mode : SESSION_START_MODE_SKIP;
+    }
   }
 
   return SESSION_START_MODE_SKIP;
@@ -510,7 +521,7 @@ function summarizeLearnedSkills(learnedDir, learnedSkillFiles = collectLearnedSk
   ].join('\n');
 }
 
-async function main() {
+async function main(rawStdin = '') {
   const sessionsDir = getSessionsDir();
   const sessionSearchDirs = getSessionSearchDirs();
   const learnedDir = getLearnedSkillsDir();
@@ -519,7 +530,7 @@ async function main() {
   const maxContextChars = getSessionStartMaxContextChars();
   const explicitContextDisabled = isSessionStartContextDisabled();
   const shouldInjectContext = !explicitContextDisabled && maxContextChars !== 0;
-  const sessionStartMode = getSessionStartMode(fs.readFileSync(0, 'utf8'));
+  const sessionStartMode = getSessionStartMode(rawStdin);
 
   // Ensure directories exist
   ensureDir(sessionsDir);
@@ -700,7 +711,13 @@ function writeSessionStartPayload(additionalContext) {
   });
 }
 
-main().catch(err => {
-  console.error('[SessionStart] Error:', err.message);
-  process.exitCode = 0; // Don't block on errors
-});
+if (require.main === module) {
+  readHookStdin()
+    .then((rawStdin) => main(rawStdin))
+    .catch((err) => {
+      console.error('[SessionStart] Error:', err.message);
+      process.exitCode = 0; // Don't block on errors
+    });
+}
+
+module.exports = { getSessionStartMode };

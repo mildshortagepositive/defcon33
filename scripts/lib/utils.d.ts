@@ -161,6 +161,13 @@ export interface ReadStdinJsonOptions {
 }
 
 /**
+ * Read raw UTF-8 from stdin (for hook input).
+ * Returns '' on TTY (no piped input). Resolves on end, error, or timeout.
+ * Never rejects — safe to use without try-catch in hooks.
+ */
+export function readHookStdin(options?: ReadStdinJsonOptions): Promise<string>;
+
+/**
  * Read JSON from stdin (for hook input).
  * Returns an empty object if stdin is empty, times out, or contains invalid JSON.
  * Never rejects — safe to use without try-catch in hooks.

@@ -7,18 +7,10 @@
 
 const { execFileSync } = require('child_process');
 const path = require('path');
+const { readHookStdin } = require('../../scripts/lib/utils');
 
-const MAX_STDIN = 1024 * 1024;
-
-function readStdin() {
-  return new Promise((resolve) => {
-    let data = '';
-    process.stdin.setEncoding('utf8');
-    process.stdin.on('data', chunk => {
-      if (data.length < MAX_STDIN) data += chunk.substring(0, MAX_STDIN - data.length);
-    });
-    process.stdin.on('end', () => resolve(data));
-  });
+function readStdin(options) {
+  return readHookStdin(options);
 }
 
 function getPluginRoot() {
@@ -48,15 +40,19 @@ function transformToClaude(cursorInput, overrides = {}) {
 
 function runExistingHook(scriptName, stdinData) {
   const scriptPath = path.join(getPluginRoot(), 'scripts', 'hooks', scriptName);
+  const input = typeof stdinData === 'string' ? stdinData : JSON.stringify(stdinData);
   try {
-    execFileSync('node', [scriptPath], {
-      input: typeof stdinData === 'string' ? stdinData : JSON.stringify(stdinData),
+    const stdout = execFileSync('node', [scriptPath], {
+      input,
+      encoding: 'utf8',
       stdio: ['pipe', 'pipe', 'pipe'],
       timeout: 15000,
       cwd: process.cwd(),
     });
+    return stdout || '';
   } catch (e) {
     if (e.status === 2) process.exit(2); // Forward blocking exit code
+    return (e.stdout && String(e.stdout)) || '';
   }
 }
 

@@ -1,0 +1,18 @@
+"""Node hook tests for session-start stdin and mode resolution."""
+
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def test_session_start_mode_matrix() -> None:
+    """Run node --test coverage for TTY/_cursor/mode matrix and readHookStdin."""
+    subprocess.run(
+        ["node", "--test", "tests/test_session_start_mode.js"],
+        cwd=ROOT,
+        check=True,
+        timeout=30,
+    )

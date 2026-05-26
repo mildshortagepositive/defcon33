@@ -23,7 +23,8 @@ const {
   writeFile,
   runCommand,
   stripAnsi,
-  log
+  log,
+  readHookStdin
 } = require('../lib/utils');
 
 const SUMMARY_START_MARKER = '<!-- ECC:SUMMARY:START -->';
@@ -110,24 +111,17 @@ function extractSessionSummary(transcriptPath) {
   };
 }
 
-// Read hook input from stdin (Claude Code provides transcript_path via stdin JSON)
-const MAX_STDIN = 1024 * 1024;
-let stdinData = '';
-process.stdin.setEncoding('utf8');
+if (require.main === module) {
+  readHookStdin()
+    .then((stdinData) => runMain(stdinData))
+    .catch((err) => {
+      console.error('[SessionEnd] Error:', err.message);
+      process.exit(0);
+    });
+}
 
-process.stdin.on('data', chunk => {
-  if (stdinData.length < MAX_STDIN) {
-    const remaining = MAX_STDIN - stdinData.length;
-    stdinData += chunk.substring(0, remaining);
-  }
-});
-
-process.stdin.on('end', () => {
-  runMain();
-});
-
-function runMain() {
-  main().catch(err => {
+function runMain(stdinData = '') {
+  main(stdinData).catch(err => {
     console.error('[SessionEnd] Error:', err.message);
     process.exit(0);
   });
@@ -178,12 +172,12 @@ function mergeSessionHeader(content, today, currentTime, metadata) {
   return `${nextHeader}${SESSION_SEPARATOR}${body}`;
 }
 
-async function main() {
+async function main(stdinData = '') {
   // Parse stdin JSON to get transcript_path; fall back to env var on missing,
   // empty, or non-string values as well as on malformed JSON.
   let transcriptPath = null;
   try {
-    const input = JSON.parse(stdinData);
+    const input = JSON.parse(stdinData || '{}');
     if (input && typeof input.transcript_path === 'string' && input.transcript_path.length > 0) {
       transcriptPath = input.transcript_path;
     }

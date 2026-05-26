@@ -287,6 +287,50 @@ function findFiles(dir, pattern, options = {}) {
 }
 
 /**
+ * Read raw UTF-8 from stdin (for hook input).
+ * Returns '' on TTY (no piped input). Resolves on end, error, or timeout.
+ * @param {object} options - Options
+ * @param {number} options.timeoutMs - Timeout in milliseconds (default: 5000)
+ * @param {number} options.maxSize - Max bytes to read (default: 1 MiB)
+ * @returns {Promise<string>}
+ */
+async function readHookStdin(options = {}) {
+  const { timeoutMs = 5000, maxSize = 1024 * 1024 } = options;
+
+  if (process.stdin.isTTY) {
+    return '';
+  }
+
+  return new Promise((resolve) => {
+    let data = '';
+    let settled = false;
+
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      process.stdin.removeAllListeners('data');
+      process.stdin.removeAllListeners('end');
+      process.stdin.removeAllListeners('error');
+      if (process.stdin.unref) process.stdin.unref();
+      resolve(value);
+    };
+
+    const timer = setTimeout(() => finish(data), timeoutMs);
+
+    process.stdin.setEncoding('utf8');
+    process.stdin.on('data', (chunk) => {
+      if (data.length < maxSize) {
+        data += chunk.substring(0, maxSize - data.length);
+      }
+    });
+    process.stdin.on('end', () => finish(data));
+    process.stdin.on('error', () => finish(data));
+    process.stdin.resume();
+  });
+}
+
+/**
  * Read JSON from stdin (for hook input)
  * @param {object} options - Options
  * @param {number} options.timeoutMs - Timeout in milliseconds (default: 5000).
@@ -294,57 +338,15 @@ function findFiles(dir, pattern, options = {}) {
  * @returns {Promise<object>} Parsed JSON object, or empty object if stdin is empty
  */
 async function readStdinJson(options = {}) {
-  const { timeoutMs = 5000, maxSize = 1024 * 1024 } = options;
-
-  return new Promise((resolve) => {
-    let data = '';
-    let settled = false;
-
-    const timer = setTimeout(() => {
-      if (!settled) {
-        settled = true;
-        // Clean up stdin listeners so the event loop can exit
-        process.stdin.removeAllListeners('data');
-        process.stdin.removeAllListeners('end');
-        process.stdin.removeAllListeners('error');
-        if (process.stdin.unref) process.stdin.unref();
-        // Resolve with whatever we have so far rather than hanging
-        try {
-          resolve(data.trim() ? JSON.parse(data) : {});
-        } catch {
-          resolve({});
-        }
-      }
-    }, timeoutMs);
-
-    process.stdin.setEncoding('utf8');
-    process.stdin.on('data', chunk => {
-      if (data.length < maxSize) {
-        data += chunk;
-      }
-    });
-
-    process.stdin.on('end', () => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      try {
-        resolve(data.trim() ? JSON.parse(data) : {});
-      } catch {
-        // Consistent with timeout path: resolve with empty object
-        // so hooks don't crash on malformed input
-        resolve({});
-      }
-    });
-
-    process.stdin.on('error', () => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      // Resolve with empty object so hooks don't crash on stdin errors
-      resolve({});
-    });
-  });
+  const raw = await readHookStdin(options);
+  if (!raw.trim()) {
+    return {};
+  }
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return {};
+  }
 }
 
 /**
@@ -646,6 +648,7 @@ module.exports = {
   stripAnsi,
 
   // Hook I/O
+  readHookStdin,
   readStdinJson,
   log,
   output,
