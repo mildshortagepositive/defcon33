@@ -40,7 +40,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { ensureDir, appendFile, getCursorMetricsDir } = require('../lib/utils');
+const { ensureDir, appendFile, getCursorMetricsDir, readHookStdin } = require('../lib/utils');
 const { sanitizeSessionId } = require('../lib/session-bridge');
 
 const HARNESS_COST_MAX_AGE_SECONDS = 300;
@@ -128,15 +128,9 @@ function sumUsageFromTranscript(transcriptPath) {
   return { inputTokens, outputTokens, cacheWriteTokens, cacheReadTokens, model };
 }
 
-const MAX_STDIN = 64 * 1024;
-let raw = '';
+const COST_TRACKER_MAX_STDIN = 64 * 1024;
 
-process.stdin.setEncoding('utf8');
-process.stdin.on('data', chunk => {
-  if (raw.length < MAX_STDIN) raw += chunk.substring(0, MAX_STDIN - raw.length);
-});
-
-process.stdin.on('end', () => {
+function runCostTracker(raw) {
   try {
     const input = raw.trim() ? JSON.parse(raw) : {};
 
@@ -204,6 +198,13 @@ process.stdin.on('end', () => {
     // Non-blocking — never fail the Stop hook.
   }
 
-  // Pass stdin through (required by ECC hook convention).
-  process.stdout.write(raw);
-});
+  return raw;
+}
+
+if (require.main === module) {
+  readHookStdin({ maxSize: COST_TRACKER_MAX_STDIN })
+    .then((raw) => {
+      process.stdout.write(runCostTracker(raw));
+    })
+    .catch(() => process.exit(0));
+}

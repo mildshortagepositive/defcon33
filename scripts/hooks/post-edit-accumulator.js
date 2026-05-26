@@ -18,8 +18,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-
-const MAX_STDIN = 1024 * 1024;
+const { readHookStdin } = require('../lib/utils');
 
 function getAccumFile() {
   const raw =
@@ -64,15 +63,12 @@ function run(rawInput) {
 }
 
 if (require.main === module) {
-  let data = '';
-  process.stdin.setEncoding('utf8');
-  process.stdin.on('data', chunk => {
-    if (data.length < MAX_STDIN) data += chunk.substring(0, MAX_STDIN - data.length);
-  });
-  process.stdin.on('end', () => {
-    process.stdout.write(run(data));
-    process.exit(0);
-  });
+  readHookStdin()
+    .then((data) => {
+      process.stdout.write(run(data));
+      process.exit(0);
+    })
+    .catch(() => process.exit(0));
 }
 
 module.exports = { run };
